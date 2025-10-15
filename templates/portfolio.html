@@ -1,0 +1,441 @@
+{% extends "base.html" %}
+
+{% block title %}My Portfolio - NexTrade{% endblock %}
+
+{% block content %}
+<section class="portfolio-section">
+    <div class="portfolio-header">
+        <h2 class="section-title">My Portfolio</h2>
+        <div class="portfolio-stats">
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <i class="fas fa-wallet"></i>
+                </div>
+                <div class="stat-info">
+                    <div class="stat-value" id="total-value">$0.00</div>
+                    <div class="stat-label">Total Portfolio Value</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-info">
+                    <div class="stat-value" id="total-gain">$0.00</div>
+                    <div class="stat-label">Total Gain/Loss</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <i class="fas fa-coins"></i>
+                </div>
+                <div class="stat-info">
+                    <div class="stat-value" id="assets-count">0</div>
+                    <div class="stat-label">Assets Owned</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="portfolio-content">
+        <div class="portfolio-grid">
+            <!-- Asset Allocation Chart -->
+            <div class="portfolio-card chart-card">
+                <h3>Asset Allocation</h3>
+                <div class="chart-container">
+                    <canvas id="allocationChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Recent Transactions -->
+            <div class="portfolio-card transactions-card">
+                <h3>Recent Transactions</h3>
+                <div class="transactions-list" id="transactions-list">
+                    <div class="loading">Loading transactions...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Assets Table -->
+        <div class="portfolio-card assets-card">
+            <div class="card-header">
+                <h3>My Assets</h3>
+                <div class="card-actions">
+                    <button class="btn btn-secondary" onclick="refreshPortfolio()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+            <div class="assets-table-container">
+                <table class="assets-table">
+                    <thead>
+                        <tr>
+                            <th>Asset</th>
+                            <th>Symbol</th>
+                            <th>Price</th>
+                            <th>Quantity</th>
+                            <th>Value</th>
+                            <th>24h Change</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="assets-table-body">
+                        <tr>
+                            <td colspan="7" class="loading-cell">Loading assets...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="quick-actions">
+            <h3>Quick Actions</h3>
+            <div class="action-buttons">
+                <a href="{{ url_for('buy_crypto') }}" class="action-btn buy-btn">
+                    <i class="fas fa-plus-circle"></i>
+                    <span>Buy Crypto</span>
+                </a>
+                <a href="{{ url_for('sell_points') }}" class="action-btn sell-btn">
+                    <i class="fas fa-coins"></i>
+                    <span>Sell Points</span>
+                </a>
+                <a href="{{ url_for('nft_marketplace') }}" class="action-btn nft-btn">
+                    <i class="fas fa-palette"></i>
+                    <span>Browse NFTs</span>
+                </a>
+                <a href="{{ url_for('explore') }}" class="action-btn explore-btn">
+                    <i class="fas fa-search"></i>
+                    <span>Explore Assets</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Sell Modal -->
+<div id="sellModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Sell Asset</h3>
+            <span class="close">&times;</span>
+        </div>
+        <div class="modal-body">
+            <form id="sellForm">
+                <input type="hidden" id="sell-asset-id">
+                <div class="form-group">
+                    <label for="sell-asset-name">Asset</label>
+                    <input type="text" id="sell-asset-name" class="form-control" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="sell-quantity">Quantity to Sell</label>
+                    <input type="number" id="sell-quantity" class="form-control" min="0.001" step="0.001" required>
+                    <div class="form-hint">Available: <span id="available-quantity">0</span></div>
+                </div>
+                <div class="form-group">
+                    <label for="sell-price">Current Price</label>
+                    <input type="text" id="sell-price" class="form-control" readonly>
+                </div>
+                <div class="total-display">
+                    Total: $<span id="sell-total">0.00</span>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="cancelSell">Cancel</button>
+                    <button type="submit" class="btn sell-btn">Sell Now</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    let allocationChart;
+    let portfolioData = {
+        assets: [],
+        transactions: []
+    };
+
+    // Initialize portfolio
+    document.addEventListener('DOMContentLoaded', function() {
+        loadPortfolio();
+        setupEventListeners();
+    });
+
+    function setupEventListeners() {
+        // Sell modal handlers
+        document.querySelector('.close').addEventListener('click', closeSellModal);
+        document.getElementById('cancelSell').addEventListener('click', closeSellModal);
+        document.getElementById('sell-quantity').addEventListener('input', updateSellTotal);
+        document.getElementById('sellForm').addEventListener('submit', handleSell);
+        
+        // Close modal when clicking outside
+        window.addEventListener('click', function(event) {
+            const modal = document.getElementById('sellModal');
+            if (event.target === modal) {
+                closeSellModal();
+            }
+        });
+    }
+
+    function loadPortfolio() {
+        loadAssets();
+        loadTransactions();
+    }
+
+    function loadAssets() {
+        fetch('/api/user-assets')
+            .then(response => response.json())
+            .then(assets => {
+                portfolioData.assets = assets;
+                updateAssetsTable(assets);
+                updatePortfolioStats(assets);
+                updateAllocationChart(assets);
+            })
+            .catch(error => {
+                console.error('Error loading assets:', error);
+                showNotification('Error loading portfolio data', 'error');
+            });
+    }
+
+    function loadTransactions() {
+        // For now, we'll simulate transactions - you can add a transactions API endpoint later
+        const sampleTransactions = [
+            { type: 'buy', asset: 'Bitcoin', symbol: 'BTC', quantity: 0.5, price: 45000, total: 22500, timestamp: '2024-01-15 14:30:00' },
+            { type: 'buy', asset: 'Ethereum', symbol: 'ETH', quantity: 2, price: 3200, total: 6400, timestamp: '2024-01-14 10:15:00' },
+            { type: 'sell', asset: 'Bonga Points', symbol: 'BONGA', quantity: 1000, price: 0.05, total: 50, timestamp: '2024-01-13 16:45:00' }
+        ];
+        
+        updateTransactionsList(sampleTransactions);
+    }
+
+    function updateAssetsTable(assets) {
+        const tbody = document.getElementById('assets-table-body');
+        
+        if (assets.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="no-assets">No assets found. <a href="/explore">Start trading!</a></td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = assets.map(asset => `
+            <tr>
+                <td>
+                    <div class="asset-info">
+                        <div class="asset-icon">
+                            ${getAssetIcon(asset.symbol)}
+                        </div>
+                        <div class="asset-details">
+                            <div class="asset-name">${asset.name}</div>
+                            <div class="asset-symbol">${asset.symbol}</div>
+                        </div>
+                    </div>
+                </td>
+                <td>${asset.symbol}</td>
+                <td>$${asset.price.toFixed(2)}</td>
+                <td>${asset.quantity.toFixed(4)}</td>
+                <td>$${asset.total_value.toFixed(2)}</td>
+                <td>
+                    <span class="change-indicator positive">
+                        +2.5%
+                    </span>
+                </td>
+                <td>
+                    <div class="asset-actions">
+                        <a href="/buy-crypto" class="btn btn-sm buy-btn">Buy</a>
+                        <button class="btn btn-sm sell-btn" onclick="openSellModal('${asset.symbol}', ${asset.quantity}, ${asset.price}, '${asset.name}')">
+                            Sell
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function updatePortfolioStats(assets) {
+        const totalValue = assets.reduce((sum, asset) => sum + asset.total_value, 0);
+        const assetsCount = assets.length;
+        
+        document.getElementById('total-value').textContent = `$${totalValue.toFixed(2)}`;
+        document.getElementById('assets-count').textContent = assetsCount;
+        
+        // For demo purposes - you might want to calculate actual gains from transaction history
+        const totalGain = totalValue * 0.15; // 15% gain for demo
+        document.getElementById('total-gain').textContent = `$${totalGain.toFixed(2)}`;
+        document.getElementById('total-gain').className = `stat-value ${totalGain >= 0 ? 'positive' : 'negative'}`;
+    }
+
+    function updateAllocationChart(assets) {
+        const ctx = document.getElementById('allocationChart').getContext('2d');
+        
+        if (allocationChart) {
+            allocationChart.destroy();
+        }
+
+        const labels = assets.map(asset => asset.symbol);
+        const data = assets.map(asset => asset.total_value);
+        const backgroundColors = [
+            '#00d4ff', '#00ffaa', '#ff6b6b', '#ffd166', '#06d6a0', 
+            '#118ab2', '#ef476f', '#ffd166', '#073b4c', '#7209b7'
+        ];
+
+        allocationChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: data,
+                    backgroundColor: backgroundColors,
+                    borderWidth: 2,
+                    borderColor: '#0a1929'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#e0f7ff',
+                            font: {
+                                size: 12
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const value = context.raw;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((value / total) * 100).toFixed(1);
+                                return `$${value.toFixed(2)} (${percentage}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function updateTransactionsList(transactions) {
+        const container = document.getElementById('transactions-list');
+        
+        if (transactions.length === 0) {
+            container.innerHTML = '<div class="no-transactions">No transactions yet</div>';
+            return;
+        }
+
+        container.innerHTML = transactions.map(tx => `
+            <div class="transaction-item ${tx.type}">
+                <div class="transaction-icon">
+                    <i class="fas fa-${tx.type === 'buy' ? 'arrow-down' : 'arrow-up'}"></i>
+                </div>
+                <div class="transaction-details">
+                    <div class="transaction-main">
+                        <span class="transaction-type ${tx.type}">${tx.type.toUpperCase()}</span>
+                        <span class="transaction-asset">${tx.asset} (${tx.symbol})</span>
+                    </div>
+                    <div class="transaction-meta">
+                        <span class="transaction-quantity">${tx.quantity} ${tx.symbol}</span>
+                        <span class="transaction-total">$${tx.total.toFixed(2)}</span>
+                    </div>
+                    <div class="transaction-time">${tx.timestamp}</div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function openSellModal(symbol, quantity, price, name) {
+        document.getElementById('sell-asset-id').value = symbol;
+        document.getElementById('sell-asset-name').value = name;
+        document.getElementById('available-quantity').textContent = quantity;
+        document.getElementById('sell-price').value = `$${price.toFixed(2)}`;
+        document.getElementById('sell-quantity').max = quantity;
+        document.getElementById('sell-quantity').value = '';
+        document.getElementById('sell-total').textContent = '0.00';
+        
+        document.getElementById('sellModal').style.display = 'block';
+    }
+
+    function closeSellModal() {
+        document.getElementById('sellModal').style.display = 'none';
+    }
+
+    function updateSellTotal() {
+        const quantity = parseFloat(document.getElementById('sell-quantity').value) || 0;
+        const price = parseFloat(document.getElementById('sell-price').value.replace('$', '')) || 0;
+        const total = quantity * price;
+        document.getElementById('sell-total').textContent = total.toFixed(2);
+    }
+
+    function handleSell(event) {
+        event.preventDefault();
+        
+        const symbol = document.getElementById('sell-asset-id').value;
+        const quantity = parseFloat(document.getElementById('sell-quantity').value);
+        
+        if (!quantity || quantity <= 0) {
+            showNotification('Please enter a valid quantity', 'error');
+            return;
+        }
+
+        // For demo purposes - you'll need to implement the actual sell API call
+        showNotification(`Sell order for ${quantity} ${symbol} submitted!`, 'success');
+        closeSellModal();
+        
+        // Refresh portfolio data
+        setTimeout(loadPortfolio, 1000);
+    }
+
+    function refreshPortfolio() {
+        const refreshBtn = document.querySelector('.btn-secondary');
+        const originalText = refreshBtn.innerHTML;
+        
+        refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+        refreshBtn.disabled = true;
+        
+        loadPortfolio();
+        
+        setTimeout(() => {
+            refreshBtn.innerHTML = originalText;
+            refreshBtn.disabled = false;
+            showNotification('Portfolio updated!', 'success');
+        }, 1500);
+    }
+
+    function getAssetIcon(symbol) {
+        const icons = {
+            'BTC': 'fab fa-bitcoin',
+            'ETH': 'fab fa-ethereum',
+            'LTC': 'fab fa-bitcoin',
+            'BONGA': 'fas fa-coins',
+            'AIRTIME': 'fas fa-mobile-alt',
+            'ART001': 'fas fa-palette',
+            'PNFT001': 'fas fa-cube'
+        };
+        
+        const iconClass = icons[symbol] || 'fas fa-coins';
+        return `<i class="${iconClass}"></i>`;
+    }
+
+    function showNotification(message, type) {
+        // Use your existing notification system
+        const notification = document.createElement('div');
+        notification.className = `flash-message ${type}`;
+        notification.textContent = message;
+        notification.style.position = 'fixed';
+        notification.style.top = '100px';
+        notification.style.right = '20px';
+        notification.style.zIndex = '10000';
+        
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            notification.style.opacity = '0';
+            setTimeout(() => notification.remove(), 300);
+        }, 5000);
+    }
+</script>
+{% endblock %}

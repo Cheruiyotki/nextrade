@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Buy Crypto - NexTrade{% endblock %}
+
+{% block content %}
+<section class="trading-section">
+    <h2 class="section-title">Buy Cryptocurrency</h2>
+    
+    <div class="assets-grid">
+        {% for asset in assets %}
+        <div class="asset-card" data-asset-id="{{ asset.id }}">
+            <div class="asset-header">
+                <div class="asset-icon">
+                    <i class="fab fa-bitcoin"></i>
+                </div>
+                <div class="asset-info">
+                    <div class="asset-name">{{ asset.name }}</div>
+                    <div class="asset-symbol">{{ asset.symbol }}</div>
+                </div>
+            </div>
+            
+            <div class="asset-price">${{ "%.2f"|format(asset.price) }}</div>
+            <div class="asset-change {% if asset.change_24h >= 0 %}positive{% else %}negative{% endif %}">
+                {% if asset.change_24h >= 0 %}+{% endif %}{{ "%.1f"|format(asset.change_24h) }}%
+            </div>
+            
+            <div class="trade-form">
+                <div class="form-row">
+                    <input type="number" class="form-control quantity-input" placeholder="Quantity" min="0.001" step="0.001">
+                    <button class="btn calculate-btn">Calculate</button>
+                </div>
+                <div class="total-display">Total: $0.00</div>
+                <button class="btn btn-block buy-btn">Buy Now</button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <div class="user-assets">
+        <h3>Your Crypto Portfolio</h3>
+        <table class="assets-table">
+            <thead>
+                <tr>
+                    <th>Asset</th>
+                    <th>Symbol</th>
+                    <th>Price</th>
+                    <th>Quantity</th>
+                    <th>Total Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if user_assets %}
+                    {% for asset in user_assets %}
+                    <tr>
+                        <td>{{ asset.name }}</td>
+                        <td>{{ asset.symbol }}</td>
+                        <td>Calculating...</td>
+                        <td>{{ asset.quantity }}</td>
+                        <td>Calculating...</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: #a0d2ff;">No crypto assets found</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Update user assets on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        updateUserAssets();
+    });
+</script>
+{% endblock %}

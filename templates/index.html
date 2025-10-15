@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Trade Digital Assets Seamlessly</h1>
+            <p>Buy and sell crypto assets, NFTs, excess credit, and telco points in one secure marketplace. Experience the future of digital trading with our cutting-edge platform.</p>
+            {% if session.user_id %}
+                <a href="{{ url_for('explore') }}" class="start-trading">Start Trading Now</a>
+            {% else %}
+                <a href="{{ url_for('register') }}" class="start-trading">Get Started</a>
+            {% endif %}
+        </div>
+        <div class="hero-visual">
+            <div class="floating-cards">
+                <a href="{{ url_for('buy_crypto') if session.user_id else url_for('login') }}" class="floating-card card-1">
+                    <i class="fab fa-bitcoin"></i>
+                    <h3>Buy Crypto</h3>
+                    <p>Purchase popular cryptocurrencies instantly</p>
+                </a>
+                <a href="{{ url_for('sell_points') if session.user_id else url_for('login') }}" class="floating-card card-2">
+                    <i class="fas fa-coins"></i>
+                    <h3>Sell Points</h3>
+                    <p>Convert your loyalty points to cash</p>
+                </a>
+                <a href="{{ url_for('nft_marketplace') if session.user_id else url_for('login') }}" class="floating-card card-3">
+                    <i class="fas fa-palette"></i>
+                    <h3>NFT Marketplace</h3>
+                    <p>Discover and trade unique digital art</p>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features">
+        <h2 class="section-title">Our Marketplace</h2>
+        <div class="features-grid">
+            <a href="{{ url_for('buy_crypto') if session.user_id else url_for('login') }}" class="feature-card">
+                <div class="feature-icon">
+                    <i class="fab fa-bitcoin"></i>
+                </div>
+                <h3>Buy Crypto</h3>
+                <p>Purchase small crypto assets with ease. Our platform supports a wide range of cryptocurrencies with competitive rates and minimal fees.</p>
+                <div class="feature-link">
+                    Explore Crypto
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+            <a href="{{ url_for('sell_points') if session.user_id else url_for('login') }}" class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-coins"></i>
+                </div>
+                <h3>Sell Points</h3>
+                <p>Convert your excess credit, telco Bonga points, and other loyalty rewards into cash or crypto. No more wasted points!</p>
+                <div class="feature-link">
+                    Sell Your Points
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+            <a href="{{ url_for('nft_marketplace') if session.user_id else url_for('login') }}" class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-palette"></i>
+                </div>
+                <h3>NFT Marketplace</h3>
+                <p>Discover, buy, and sell unique NFTs from emerging artists and established creators. Find your next digital collectible.</p>
+                <div class="feature-link">
+                    Browse NFTs
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+            <a href="{{ url_for('how_it_works') }}" class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <h3>Secure Trading</h3>
+                <p>Trade with confidence using our advanced security measures, including multi-signature wallets and escrow services.</p>
+                <div class="feature-link">
+                    Learn About Security
+                    <i class="fas fa-arrow-right"></i>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- Stats Section -->
+    <section class="stats">
+        <div class="stats-grid">
+            <div class="stat-item">
+                <div class="stat-value">50K+</div>
+                <div class="stat-label">Active Traders</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">$120M+</div>
+                <div class="stat-label">Total Volume</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">150+</div>
+                <div class="stat-label">Supported Assets</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">99.9%</div>
+                <div class="stat-label">Uptime</div>
+            </div>
+        </div>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Home page specific JavaScript
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add hover effect to feature cards
+        const featureCards = document.querySelectorAll('.feature-card');
+        featureCards.forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-10px)';
+            });
+            
+            card.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+            });
+        });
+        
+        // Add animation to the start trading button
+        const startTradingBtn = document.querySelector('.start-trading');
+        if (startTradingBtn) {
+            startTradingBtn.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-3px)';
+                this.style.boxShadow = '0 0 30px rgba(0, 212, 255, 0.8)';
+            });
+            
+            startTradingBtn.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+                this.style.boxShadow = '0 0 20px rgba(0, 212, 255, 0.5)';
+            });
+        }
+
+        // Add hover effect to floating cards
+        const floatingCards = document.querySelectorAll('.floating-card');
+        floatingCards.forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform += ' scale(1.05)';
+                this.style.boxShadow = '0 0 30px rgba(0, 212, 255, 0.7)';
+            });
+            
+            card.addEventListener('mouseleave', function() {
+                // Reset to original animation state
+                const cardClass = Array.from(this.classList).find(cls => cls.startsWith('card-'));
+                if (cardClass === 'card-1') {
+                    this.style.transform = 'translateY(0)';
+                } else if (cardClass === 'card-2') {
+                    this.style.transform = 'translateY(0)';
+                } else if (cardClass === 'card-3') {
+                    this.style.transform = 'translateX(-50%)';
+                }
+                this.style.boxShadow = 'var(--glow)';
+            });
+        });
+    });
+</script>
+{% endblock %}
